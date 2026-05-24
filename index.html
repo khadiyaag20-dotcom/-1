@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра: Собери пазл знаний</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .main-wrapper {
+            display: flex;
+            width: 100%;
+            max-width: 1200px;
+            padding: 20px;
+            gap: 20px;
+            position: relative;
+        }
+
+        /* --- ЛЕВАЯ ПАНЕЛЬ (ВОПРОСЫ) --- */
+        .sidebar {
+            flex: 0 0 350px; /* Фиксированная ширина */
+            height: calc(100vh - 40px); /* Высота на весь экран минус отступы */
+            overflow-y: auto; /* Прокрутка, если вопросов много */
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 20px;
+            position: sticky; /* Липкое позиционирование */
+            top: 20px; /* Не меняет положение при прокрутке страницы */
+            box-sizing: border-box;
+        }
+
+        .sidebar h2 {
+            text-align: center;
+            color: #333;
+            margin-top: 0;
+            font-size: 22px;
+            margin-bottom: 20px;
+        }
+
+        .question-card {
+            background: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .q-header {
+            width: 100%;
+            padding: 15px;
+            background: #e3f2fd;
+            border: none;
+            text-align: left;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            color: #1565c0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+
+        .q-header:hover {
+            background: #bbdefb;
+        }
+
+        .q-header.completed {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+
+        .q-body {
+            display: none;
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+
+        .q-text {
+            margin-bottom: 15px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .options button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 8px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 5px;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s;
+        }
+
+        .options button:hover:not(:disabled) {
+            background: #f0f0f0;
+        }
+
+        .status-msg {
+            font-size: 13px;
+            margin-top: 10px;
+            font-weight: bold;
+            display: none;
+        }
+
+        /* --- ПРАВАЯ ЧАСТЬ (ПАЗЛ) --- */
+        .game-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 10px;
+        }
+
+        .puzzle-frame {
+            width: 640px;
+            height: 400px;
+            position: relative;
+            border: 8px solid #fff;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border-radius: 4px;
+            background-color: #333;
+        }
+
+        .target-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        .puzzle-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr); /* 5 колонок */
+            grid-template-rows: repeat(4, 1fr);    /* 4 ряда = 20 частей */
+            z-index: 2;
+        }
+
+        .puzzle-piece {
+            background-color: #2c3e50; /* Цвет "шторки" */
+            border: 1px solid #34495e;
+            box-sizing: border-box;
+            transition: opacity 0.8s ease, transform 0.8s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.1);
+            font-size: 24px;
+        }
+
+        /* Класс для открытия кусочка */
+        .piece-open {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Подпись внизу */
+        .footer-sign {
+            margin-top: 30px;
+            font-size: 18px;
+            font-style: italic;
+            color: #555;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .win-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            text-align: center;
+            z-index: 100;
+            display: none;
+        }
+        
+        .win-overlay h1 {
+            color: #27ae60;
+            margin: 0 0 10px 0;
+        }
+
+        /* Адаптив для маленьких экранов */
+        @media (max-width: 900px) {
+            .main-wrapper {
+                flex-direction: column-reverse;
+            }
+            .sidebar {
+                height: auto;
+                position: static;
+                width: 100%;
+            }
+            .puzzle-frame {
+                width: 100%;
+                max-width: 640px;
+                height: auto;
+                aspect-ratio: 16/10;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    
+    <!-- Левая панель: Вопросы -->
+    <div class="sidebar">
+        <h2>Задания (20 шт.)</h2>
+        <div id="questions-container">
+            <!-- Сюда JavaScript добавит вопросы -->
+        </div>
+    </div>
+
+    <!-- Правая панель: Пазл -->
+    <div class="game-area">
+        <div class="puzzle-frame">
+            <!-- Изображение по ссылке из задания -->
+            <img src="https://img.freepik.com/premium-vector/computer-monitor-with-pink-background-purple-background-with-plant-corner_1187092-34435.jpg" alt="Computer Puzzle" class="target-image">
+            
+            <!-- Сетка, закрывающая изображение -->
+            <div class="puzzle-grid" id="grid">
+                <!-- Кусочки генерируются JS -->
+            </div>
+        </div>
+
+        <div class="footer-sign">
+            Информатика, устаза Хадия
+        </div>
+    </div>
+
+</div>
+
+<!-- Окно победы -->
+<div class="win-overlay" id="winMessage">
+    <h1>Молодец! 🎉</h1>
+    <p>Ты собрал весь пазл!</p>
+</div>
+
+<script>
+    // Данные: 20 вопросов по теме "Компьютер"
+    const questions = [
+        { q: "Что такое компьютер?", a: ["Устройство для обработки информации", "Электронные часы", "Стиральная машина"], correct: 0 },
+        { q: "Какое устройство называют «мозгом» компьютера?", a: ["Монитор", "Процессор", "Клавиатура"], correct: 1 },
+        { q: "Для чего нужен монитор?", a: ["Для печати документов", "Для вывода изображения", "Для ввода звука"], correct: 1 },
+        { q: "Какое устройство используется для набора текста?", a: ["Мышь", "Колонки", "Клавиатура"], correct: 2 },
+        { q: "Где хранится информация, когда компьютер выключен?", a: ["В процессоре", "На жестком диске", "В оперативной памяти"], correct: 1 },
+        { q: "Что такое «мышь»?", a: ["Управление курсором", "Программа", "Часть монитора"], correct: 0 },
+        { q: "Зачем людям нужны компьютеры?", a: ["Только для игр", "Для работы, учебы и общения", "Чтобы греть руки"], correct: 1 },
+        { q: "Как называется видимая часть компьютера (корпус, детали)?", a: ["Программы", "Аппаратное обеспечение", "Интернет"], correct: 1 },
+        { q: "Какое устройство нужно для подключения к интернету без проводов?", a: ["Wi-Fi адаптер", "Флешка", "Принтер"], correct: 0 },
+        { q: "Что произойдет с несохраненным текстом при отключении света?", a: ["Он сохранится", "Он исчезнет", "Ничего не случится"], correct: 1 },
+        { q: "Какое устройство выводит звук?", a: ["Микрофон", "Колонки", "Сканер"], correct: 1 },
+        { q: "Что управляет работой всех программ в компьютере?", a: ["Операционная система", "Обои на экране", "Заставка"], correct: 0 },
+        { q: "Как перевести бумажный рисунок в компьютер?", a: ["Распечатать", "Отсканировать", "Сфотографировать телефоном"], correct: 1 },
+        { q: "Для чего нужна оперативная память?", a: ["Для долговременного хранения", "Для временной работы программ", "Для сохранения фото"], correct: 1 },
+        { q: "Может ли компьютер работать без программ?", a: ["Да", "Нет, ему нужны инструкции", "Только ночью"], correct: 1 },
+        { q: "Как еще называют портативный компьютер?", a: ["Ноутбук", "Планшет", "Смартфон"], correct: 0 },
+        { q: "Где находятся главные детали компьютера (процессор, память)?", a: ["В мониторе", "В системном блоке", "В мышке"], correct: 1 },
+        { q: "Какое устройство печатает текст на бумаге?", a: ["Сканер", "Принтер", "Ксерокс"], correct: 1 },
+        { q: "Почему компьютер универсален?", a: ["Он умеет всё делать сам", "Он может выполнять разные задачи", "Он очень большой"], correct: 1 },
+        { q: "Что нужно нажать, чтобы включить компьютер?", a: ["Кнопку Reset", "Кнопку Power", "Любую клавишу"], correct: 1 }
+    ];
+
+    const container = document.getElementById('questions-container');
+    const grid = document.getElementById('grid');
+    let solvedCount = 0;
+
+    // 1. Генерация пазла (20 кусочков)
+    for (let i = 0; i < 20; i++) {
+        const piece = document.createElement('div');
+        piece.classList.add('puzzle-piece');
+        piece.id = `piece-${i}`;
+        // Можно добавить цифры на кусочки пазла для красоты, но лучше оставить чистым
+        // piece.innerText = i + 1; 
+        grid.appendChild(piece);
+    }
+
+    // 2. Генерация вопросов
+    questions.forEach((item, index) => {
+        // Карточка вопроса
+        const card = document.createElement('div');
+        card.className = 'question-card';
+
+        // Заголовок (кнопка)
+        const btn = document.createElement('button');
+        btn.className = 'q-header';
+        btn.innerHTML = `<span>Вопрос ${index + 1}</span> <span>🔒</span>`;
+        
+        // Тело вопроса
+        const body = document.createElement('div');
+        body.className = 'q-body';
+        
+        const text = document.createElement('div');
+        text.className = 'q-text';
+        text.innerText = item.q;
+
+        const optionsDiv = document.createElement('div');
+        optionsDiv.className = 'options';
+
+        // Варианты ответов
+        item.a.forEach((ans, ansIndex) => {
+            const optBtn = document.createElement('button');
+            optBtn.innerText = ans;
+            optBtn.onclick = () => checkAnswer(index, ansIndex, item.correct, optBtn, btn, body);
+            optionsDiv.appendChild(optBtn);
+        });
+
+        const status = document.createElement('div');
+        status.className = 'status-msg';
+        status.id = `status-${index}`;
+
+        body.appendChild(text);
+        body.appendChild(optionsDiv);
+        body.appendChild(status);
+
+        // Открытие аккордеона
+        btn.onclick = () => {
+            if (body.style.display === 'block') {
+                body.style.display = 'none';
+            } else {
+                body.style.display = 'block';
+            }
+        };
+
+        card.appendChild(btn);
+        card.appendChild(body);
+        container.appendChild(card);
+    });
+
+    // 3. Проверка ответа
+    function checkAnswer(qIndex, userAns, correctAns, btnElement, headerElement, bodyElement) {
+        const statusEl = document.getElementById(`status-${qIndex}`);
+        const pieceEl = document.getElementById(`piece-${qIndex}`);
+        
+        // Блокируем кнопки в этом вопросе
+        const allBtns = bodyElement.querySelectorAll('.options button');
+        allBtns.forEach(b => b.disabled = true);
+
+        if (userAns === correctAns) {
+            // Верно
+            statusEl.innerText = "Верно! Фрагмент открыт.";
+            statusEl.style.color = "green";
+            statusEl.style.display = "block";
+            
+            // Меняем вид заголовка
+            headerElement.classList.add('completed');
+            headerElement.innerHTML = `<span>Вопрос ${qIndex + 1}</span> <span>✅</span>`;
+
+            // Открываем кусочек пазла
+            pieceEl.classList.add('piece-open');
+
+            solvedCount++;
+            if (solvedCount === 20) {
+                setTimeout(() => {
+                    document.getElementById('winMessage').style.display = 'block';
+                }, 1000);
+            }
+        } else {
+            // Неверно
+            statusEl.innerText = "Неверно. Этот фрагмент остался закрыт.";
+            statusEl.style.color = "red";
+            statusEl.style.display = "block";
+            headerElement.style.background = "#ffcdd2";
+        }
+    }
+</script>
+
+</body>
+</html>
